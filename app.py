@@ -1,385 +1,848 @@
-import streamlit as st
-import joblib
-import pandas as pd 
-import pandas as pd
-import plotly.graph_objects as go
-from reportlab.platypus import SimpleDocTemplate, Paragraph
-from reportlab.lib.styles import getSampleStyleSheet
+# ==========================================================
+# NEUROASSIST AI 2.0
+# Stroke Risk Assessment & Clinical Decision Support System
+# ==========================================================
 
-# ---------------- PAGE SETTINGS ----------------
+import streamlit as st
+import pandas as pd
+import numpy as np
+import joblib
+import plotly.graph_objects as go
+
+if "assessment_history" not in st.session_state:
+    st.session_state.assessment_history = []
+# ==========================================================
+# PAGE CONFIGURATION
+# ==========================================================
+
 st.set_page_config(
     page_title="NeuroAssist AI",
-    page_icon="🩺",
-    layout="wide"
+    page_icon="🧠",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-st.markdown("---")
-model = joblib.load("model.pkl")
-features = joblib.load("features.pkl")
 
-# ---------------- CUSTOM CSS ----------------
-st.markdown("""
-<style>
+# ==========================================================
+# LOAD MACHINE LEARNING MODEL
+# ==========================================================
 
-.stApp{
-    background-color:#0f172a;
-}
+@st.cache_resource
+def load_model():
 
-/* Main Title */
-.title{
-    text-align:center;
-    font-size:65px;
-    font-weight:900;
-    background:linear-gradient(90deg,#9b5cff,#ff4fd8,#5ecbff);
-    -webkit-background-clip:text;
-    -webkit-text-fill-color:transparent;
-    margin-bottom:5px;
-}
+    model = joblib.load("model.pkl")
+    features = joblib.load("features.pkl")
 
-/* Subtitle */
-.subtitle{
-    text-align:center;
-    font-size:25px;
-    color:#d8b4fe;
-    font-weight:600;
-    margin-bottom:35px;
-}
+    return model, features
 
-/* Welcome Card */
-.card{
-    background:linear-gradient(90deg,#1e3a8a,#312e81);
-    padding:25px;
-    border-radius:18px;
-    color:white;
-    font-size:19px;
-    box-shadow:0px 0px 15px rgba(0,0,0,0.3);
-}
 
-/* Feature Cards */
-.feature{
-    background:#1f2937;
-    padding:25px;
-    border-radius:18px;
-    border:2px solid #8b5cf6;
-    color:white;
-}
+model, features = load_model()
 
-</style>
-""", unsafe_allow_html=True)
 
-# ---------------- TITLE ----------------
-st.markdown("""
-<div class="title">🩺 NeuroAssist AI</div>
-<div class="subtitle">
-AI-Assisted Stroke Risk Prediction System
-</div>
-""", unsafe_allow_html=True)
+# ==========================================================
+# CUSTOM STYLING
+# ==========================================================
 
-# ---------------- WELCOME ----------------
-st.markdown("""
-<div class="card">
+st.markdown(
+    """
+    <style>
 
-# 👋 Welcome!
-
-NeuroAssist AI is an intelligent healthcare application that predicts the risk of stroke using Machine Learning.
-
-Simply enter the patient's clinical details and the system will estimate the stroke risk instantly.
-
-</div>
-""", unsafe_allow_html=True)
-
-st.write("")
-
-# ---------------- TWO COLUMNS ----------------
-col1, col2 = st.columns(2)
-
-with col1:
-    st.markdown("""
-<div class="feature">
-
-# 😊 Features
-
-✅ AI-based Stroke Prediction
-
-✅ Fast & Accurate
-
-✅ User Friendly Interface
-
-✅ Machine Learning Powered
-
-✅ Clinical Decision Support
-
-</div>
-""", unsafe_allow_html=True)
-
-with col2:
-    st.markdown("""
-<div class="feature">
-
-# 📋 Project Information
-
-**Machine Learning Model:** Random Forest Classifier
-
-**Dataset:** Healthcare Stroke Dataset
-
-**Language:** Python
-
-**Framework:** Streamlit
-
-**Developed By:** Aliya Yasmeen
-
-</div>
-""", unsafe_allow_html=True)
-
-st.write("")
-st.divider()
-
-st.divider()
-
-st.header("🩺 Patient Details")
-
-col1, col2 = st.columns(2)
-
-with col1:
-    gender = st.selectbox(
-        "Gender",
-        ["Male", "Female", "Other"]
-    )
-
-    age = st.number_input(
-        "Age",
-        min_value=1,
-        max_value=120,
-        value=40
-    )
-
-    hypertension = st.selectbox(
-        "Hypertension",
-        [0, 1]
-    )
-
-    heart_disease = st.selectbox(
-        "Heart Disease",
-        [0, 1]
-    )
-
-    ever_married = st.selectbox(
-        "Ever Married",
-        ["Yes", "No"]
-    )
-
-with col2:
-
-    work_type = st.selectbox(
-        "Work Type",
-        ["Private", "Self-employed", "Govt_job", "children", "Never_worked"]
-    )
-
-    residence = st.selectbox(
-        "Residence Type",
-        ["Urban", "Rural"]
-    )
-
-    glucose = st.number_input(
-        "Average Glucose Level",
-        min_value=40.0,
-        max_value=300.0,
-        value=100.0
-    )
-
-    bmi = st.number_input(
-        "BMI",
-        min_value=10.0,
-        max_value=70.0,
-        value=25.0
-    )
-
-    smoking = st.selectbox(
-        "Smoking Status",
-        ["never smoked",
-         "formerly smoked",
-         "smokes",
-         "Unknown"]
-    )
-    st.write("")
-
-if st.button("🔍 Predict Stroke Risk", use_container_width=True):
-
-    st.success("✅ AI Model loaded successfully!")
-
-    patient_data = {
-        "age": age,
-        "hypertension": hypertension,
-        "heart_disease": heart_disease,
-        "avg_glucose_level": glucose,
-        "bmi": bmi,
-
-        "gender_Male": 1 if gender == "Male" else 0,
-        "gender_Other": 1 if gender == "Other" else 0,
-
-        "ever_married_Yes": 1 if ever_married == "Yes" else 0,
-
-        "work_type_Never_worked": 1 if work_type == "Never_worked" else 0,
-        "work_type_Private": 1 if work_type == "Private" else 0,
-        "work_type_Self-employed": 1 if work_type == "Self-employed" else 0,
-        "work_type_children": 1 if work_type == "children" else 0,
-
-        "Residence_type_Urban": 1 if residence == "Urban" else 0,
-
-        "smoking_status_formerly smoked": 1 if smoking == "formerly smoked" else 0,
-        "smoking_status_never smoked": 1 if smoking == "never smoked" else 0,
-        "smoking_status_smokes": 1 if smoking == "smokes" else 0
+    /* Main background */
+    .stApp {
+        background: linear-gradient(
+            135deg,
+            #0f172a 0%,
+            #1e1b4b 50%,
+            #312e81 100%
+        );
     }
 
-    #st.write(patient_data)
+    /* Main content */
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+        max-width: 1200px;
+    }
 
-    input_df = pd.DataFrame([patient_data])
-    st.markdown("## 👤 Patient Summary")
+    /* Header */
+    .main-title {
+        text-align: center;
+        font-size: 3rem;
+        font-weight: 800;
+        margin-bottom: 0.2rem;
+    }
+
+    .main-subtitle {
+        text-align: center;
+        font-size: 1.15rem;
+        margin-bottom: 2rem;
+        opacity: 0.85;
+    }
+
+    /* Cards */
+    .info-card {
+        padding: 1.5rem;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        margin-bottom: 1rem;
+    }
+
+    /* Section headings */
+    .section-title {
+        font-size: 1.6rem;
+        font-weight: 700;
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    /* Footer */
+    .footer {
+        text-align: center;
+        padding: 2rem 0 1rem 0;
+        opacity: 0.7;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+
+# ==========================================================
+# SIDEBAR NAVIGATION
+# ==========================================================
+
+st.sidebar.markdown("## 🧠 NeuroAssist AI")
+
+st.sidebar.markdown(
+    "### Stroke Risk Assessment"
+)
+
+st.sidebar.markdown("---")
+
+page = st.sidebar.radio(
+    "Navigation",
+    [
+        "🏠 Dashboard",
+        "👤 Patient Assessment",
+        "📊 Assessment History",
+        "ℹ️ About"
+    ]
+)
+
+st.sidebar.markdown("---")
+
+st.sidebar.caption(
+    "AI-assisted clinical decision support prototype"
+)
+
+
+# ==========================================================
+# APPLICATION HEADER
+# ==========================================================
+
+st.markdown(
+    """
+    <div class="main-title">
+        🧠 NeuroAssist AI
+    </div>
+
+    <div class="main-subtitle">
+        Stroke Risk Assessment & Clinical Decision Support System
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+
+# ==========================================================
+# DASHBOARD
+# ==========================================================
+
+if page == "🏠 Dashboard":
+
+    st.markdown(
+        """
+        <div class="info-card">
+
+        ### 🩺 Welcome to NeuroAssist AI
+
+        NeuroAssist AI is a machine-learning-based clinical
+        decision-support prototype designed to estimate stroke
+        risk using patient demographic and clinical information.
+
+        The system uses a trained Random Forest model to generate
+        a risk prediction and provide supporting risk-factor
+        information.
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "🤖 ML Model",
+            "Random Forest"
+        )
+
+    with col2:
+        st.metric(
+            "📋 Assessment",
+            "Stroke Risk"
+        )
+
+    with col3:
+        st.metric(
+            "📊 Stored Assessments",
+            len(st.session_state.assessment_history)
+        )
+
+    st.markdown("---")
+
+    st.markdown("### 🚀 How NeuroAssist Works")
+
+    step1, step2, step3, step4 = st.columns(4)
+
+    with step1:
+        st.markdown(
+            """
+            **1️⃣ Patient Data**
+
+            Enter demographic and clinical information.
+            """
+        )
+
+    with step2:
+        st.markdown(
+            """
+            **2️⃣ AI Prediction**
+
+            The Random Forest model evaluates the information.
+            """
+        )
+
+    with step3:
+        st.markdown(
+            """
+            **3️⃣ Risk Analysis**
+
+            Review probability and contributing risk factors.
+            """
+        )
+
+    with step4:
+        st.markdown(
+            """
+            **4️⃣ Decision Support**
+
+            Review suggested follow-up considerations.
+            """
+        )
+
+    st.markdown("---")
+
+    st.info(
+        "💡 Select **Patient Assessment** from the sidebar "
+        "to begin a new assessment."
+    )
+
+# ==========================================================
+# PATIENT ASSESSMENT
+# ==========================================================
+
+elif page == "👤 Patient Assessment":
+
+    st.markdown(
+        """
+        <div class="info-card">
+
+        ## 👤 Patient Assessment
+
+        Enter the patient's demographic and clinical information
+        to generate an AI-assisted stroke risk assessment.
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # ------------------------------------------------------
+    # PATIENT IDENTIFICATION
+    # ------------------------------------------------------
+
+    st.markdown(
+        '<div class="section-title">🪪 Patient Information</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        patient_id = st.text_input(
+            "Patient ID",
+            placeholder="Example: NA001"
+        )
+
+    with col2:
+        age = st.number_input(
+            "Age",
+            min_value=1,
+            max_value=120,
+            value=45,
+            step=1
+        )
+
+    with col3:
+        gender = st.selectbox(
+            "Gender",
+            ["Male", "Female", "Other"]
+        )
+
+
+    # ------------------------------------------------------
+    # DEMOGRAPHIC INFORMATION
+    # ------------------------------------------------------
+
+    st.markdown("---")
+
+    st.markdown(
+        '<div class="section-title">🏠 Demographic Information</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        residence_type = st.selectbox(
+            "Residence Type",
+            ["Urban", "Rural"]
+        )
+
+    with col2:
+        ever_married = st.selectbox(
+            "Ever Married",
+            ["Yes", "No"]
+        )
+
+    with col3:
+        work_type = st.selectbox(
+            "Work Type",
+            [
+                "Private",
+                "Self-employed",
+                "Govt_job",
+                "children",
+                "Never_worked"
+            ]
+        )
+
+
+    # ------------------------------------------------------
+    # MEDICAL INFORMATION
+    # ------------------------------------------------------
+
+    st.markdown("---")
+
+    st.markdown(
+        '<div class="section-title">🩺 Clinical Information</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        hypertension = st.selectbox(
+            "Hypertension",
+            ["No", "Yes"]
+        )
+
+    with col2:
+        heart_disease = st.selectbox(
+            "Heart Disease",
+            ["No", "Yes"]
+        )
+
+    with col3:
+        avg_glucose_level = st.number_input(
+            "Average Glucose Level",
+            min_value=40.0,
+            max_value=400.0,
+            value=100.0,
+            step=0.1
+        )
+
 
     col1, col2 = st.columns(2)
 
     with col1:
-       
-     st.write("**Gender:**", gender)
-     st.write("**Age:**", age)
-     st.write("**BMI:**", bmi)
-     st.write("**Glucose:**", glucose)
+        bmi = st.number_input(
+            "BMI",
+            min_value=10.0,
+            max_value=70.0,
+            value=25.0,
+            step=0.1
+        )
 
     with col2:
-     st.write("**Smoking:**", smoking)
-     st.write("**Work Type:**", work_type)
-     st.write("**Residence:**", residence)
-     st.write("**Married:**", ever_married)
+        smoking_status = st.selectbox(
+            "Smoking Status",
+            [
+                "never smoked",
+                "formerly smoked",
+                "smokes",
+                "Unknown"
+            ]
+        )
 
-    #sst.write(input_df)
-    prediction = model.predict(input_df)
-    probability = model.predict_proba(input_df)
-    if prediction[0] == 1:
 
-        risk = probability[0][1] * 100
+    # ------------------------------------------------------
+    # ADDITIONAL INFORMATION
+    # ------------------------------------------------------
 
-        st.error("🔴 High Stroke Risk")
+    st.markdown("---")
+
+    st.markdown(
+        '<div class="section-title">📋 Additional Information</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        gender_display = gender
+
+        st.info(
+            f"**Patient:** {patient_id if patient_id else 'Not entered'}"
+        )
+
+    with col2:
+        st.info(
+            f"**Age:** {age} years"
+        )
+
+
+    # ------------------------------------------------------
+    # PREPARE DATA FOR MODEL
+    # ------------------------------------------------------
+
+    st.markdown("---")
+
+    st.markdown(
+        '<div class="section-title">🤖 AI Assessment</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write(
+        "Review the entered information before running the "
+        "stroke risk prediction."
+    )
+
+
+    # ------------------------------------------------------
+    # PREDICTION BUTTON
+    # ------------------------------------------------------
+
+    predict_button = st.button(
+        "🔍 Predict Stroke Risk",
+        use_container_width=True,
+        type="primary"
+    )
+
+
+    if predict_button:
+
+        # Basic validation
+        if not patient_id.strip():
+
+            st.warning(
+                "⚠️ Please enter a Patient ID before running "
+                "the assessment."
+            )
+
+        else:
+
+            # --------------------------------------------------
+            # ENCODE CATEGORICAL VARIABLES
+            # --------------------------------------------------
+
+            gender_encoded = {
+                "Male": 1,
+                "Female": 0,
+                "Other": 2
+            }[gender]
+
+            married_encoded = {
+                "Yes": 1,
+                "No": 0
+            }[ever_married]
+
+            hypertension_encoded = {
+                "Yes": 1,
+                "No": 0
+            }[hypertension]
+
+            heart_disease_encoded = {
+                "Yes": 1,
+                "No": 0
+            }[heart_disease]
+
+            residence_encoded = {
+                "Urban": 1,
+                "Rural": 0
+            }[residence_type]
+
+            work_encoded = {
+                "Private": 2,
+                "Self-employed": 3,
+                "Govt_job": 0,
+                "children": 1,
+                "Never_worked": 4
+            }[work_type]
+
+            smoking_encoded = {
+                "never smoked": 1,
+                "formerly smoked": 0,
+                "smokes": 2,
+                "Unknown": 3
+            }[smoking_status]
+
+
+            # --------------------------------------------------
+            # CREATE INPUT DATAFRAME
+            # --------------------------------------------------
+
+            input_data = pd.DataFrame(
+                [[
+                    gender_encoded,
+                    age,
+                    hypertension_encoded,
+                    heart_disease_encoded,
+                    married_encoded,
+                    work_encoded,
+                    residence_encoded,
+                    avg_glucose_level,
+                    bmi,
+                    smoking_encoded
+                ]],
+                columns=[
+                    "gender",
+                    "age",
+                    "hypertension",
+                    "heart_disease",
+                    "ever_married",
+                    "work_type",
+                    "Residence_type",
+                    "avg_glucose_level",
+                    "bmi",
+                    "smoking_status"
+                ]
+            )
+
+
+            # --------------------------------------------------
+            # ALIGN FEATURES WITH TRAINED MODEL
+            # --------------------------------------------------
+
+            try:
+
+                input_data = input_data.reindex(
+                    columns=features,
+                    fill_value=0
+                )
+
+                prediction = model.predict(input_data)
+
+                if hasattr(model, "predict_proba"):
+
+                    probability = model.predict_proba(
+                        input_data
+                    )[0][1]
+
+                    risk = probability * 100
+
+                else:
+
+                    risk = float(prediction[0]) * 100
+
+
+                # --------------------------------------------------
+                # STORE ASSESSMENT
+                # --------------------------------------------------
+
+                assessment = {
+                    "Patient ID": patient_id,
+                    "Age": age,
+                    "Gender": gender,
+                    "Hypertension": hypertension,
+                    "Heart Disease": heart_disease,
+                    "BMI": bmi,
+                    "Glucose": avg_glucose_level,
+                    "Smoking": smoking_status,
+                    "Risk": round(risk, 2),
+                    "Prediction": int(prediction[0])
+                }
+
+                st.session_state.assessment_history.append(
+                    assessment
+                )
+
+
+                # --------------------------------------------------
+                # RESULT
+                # --------------------------------------------------
+
+                st.markdown("---")
+
+                st.markdown(
+                    "## 📊 Assessment Result"
+                )
+
+                result_col1, result_col2 = st.columns(2)
+
+                with result_col1:
+
+                    st.metric(
+                        "Stroke Risk",
+                        f"{risk:.2f}%"
+                    )
+
+                with result_col2:
+
+                    if prediction[0] == 1:
+
+                        st.error(
+                            "⚠️ Higher Stroke Risk"
+                        )
+
+                    else:
+
+                        st.success(
+                            "✅ Lower Stroke Risk"
+                        )
+
+
+                # --------------------------------------------------
+                # RISK MESSAGE
+                # --------------------------------------------------
+
+                if risk < 30:
+
+                    st.success(
+                        "🟢 The estimated risk is relatively low."
+                    )
+
+                elif risk < 70:
+
+                    st.warning(
+                        "🟡 The estimated risk is moderate."
+                    )
+
+                else:
+
+                    st.error(
+                        "🔴 The estimated risk is high."
+                    )
+
+                # --------------------------------------------------
+                # RISK FACTORS
+                # --------------------------------------------------
+
+                st.markdown("---")
+                st.markdown("## 📋 Risk Factors")
+
+                risk_factor_found = False
+
+                if age > 60:
+                    st.warning("Age above 60")
+                    risk_factor_found = True
+
+                if bmi > 30:
+                    st.warning("High BMI")
+                    risk_factor_found = True
+
+                if avg_glucose_level > 180:
+                    st.warning("High Blood Glucose")
+                    risk_factor_found = True
+
+                if hypertension == "Yes":
+                    st.warning("Hypertension")
+                    risk_factor_found = True
+
+                if heart_disease == "Yes":
+                    st.warning("Heart Disease")
+                    risk_factor_found = True
+
+                if smoking_status == "smokes":
+                    st.warning("Current smoking")
+                    risk_factor_found = True
+
+                if not risk_factor_found:
+                    st.success("No major rule-based risk factors were identified from the entered values.")
+
+                st.markdown("## 💡 Health Recommendations")
+
+                if prediction[0] == 1:
+                    st.write("• Maintain healthy blood pressure")
+                    st.write("• Reduce sugar intake")
+                    st.write("• Exercise regularly")
+                    st.write("• Avoid smoking and alcohol")
+                    st.write("• Consult a qualified healthcare professional")
+                else:
+                    st.write("• Continue a healthy lifestyle")
+                    st.write("• Exercise regularly")
+                    st.write("• Eat fruits and vegetables")
+                    st.write("• Get regular health check-ups")
+
+                if age > 50:
+                    st.write("• Maintain regular health check-ups.")
+
+                if avg_glucose_level > 140:
+                    st.write("• Monitor blood glucose regularly.")
+
+                if bmi > 30:
+                    st.write("• Work toward a healthy weight through diet and exercise.")
+
+                if hypertension == "Yes":
+                    st.write("• Keep blood pressure under control.")
+
+                if smoking_status == "smokes":
+                    st.write("• Consider quitting smoking to reduce stroke risk.")
+
+                st.info(
+                    "⚠️ This application is for educational purposes only and should not replace professional medical advice."
+                )
+
+
+            except Exception as e:
+
+                st.error(
+                    "⚠️ Unable to generate the prediction."
+                )
+
+                st.exception(e)
+
+# ==========================================================
+# ASSESSMENT HISTORY
+# ==========================================================
+
+elif page == "📊 Assessment History":
+
+    st.markdown(
+        """
+        <div class="info-card">
+
+        ## 📊 Assessment History
+
+        Review stroke-risk assessments completed during this session.
+
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    history = st.session_state.assessment_history
+
+    if history:
+        history_df = pd.DataFrame(history)
 
         st.metric(
-        "Stroke Risk",
-        f"{risk:.2f}%"
-    )
-        st.progress(risk / 100)
+            "Total Assessments",
+            len(history_df)
+        )
 
-        st.warning(
-        "The patient may have a high risk of stroke. Please consult a healthcare professional."
-    )
+        st.dataframe(
+            history_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.markdown("### 📥 Export History")
+
+        csv_data = history_df.to_csv(index=False).encode("utf-8")
+
+        st.download_button(
+            "Download Assessment History (CSV)",
+            data=csv_data,
+            file_name="neuroassist_assessment_history.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+        st.markdown("---")
+
+        if st.button(
+            "🗑️ Clear Assessment History",
+            use_container_width=True
+        ):
+            st.session_state.assessment_history = []
+            st.rerun()
 
     else:
-      risk = probability[0][0] * 100
+        st.info(
+            "No assessments have been stored yet. "
+            "Complete a Patient Assessment to see it here."
+        )
 
-      st.success("🟢 Low Stroke Risk")
 
-      st.metric(
-        "Confidence",
-        f"{risk:.2f}%"
+# ==========================================================
+# ABOUT
+# ==========================================================
+
+elif page == "ℹ️ About":
+
+    st.markdown(
+        """
+        <div class="info-card">
+
+        ## ℹ️ About NeuroAssist AI
+
+        **NeuroAssist AI** is an M.Sc. Health Informatics project
+        developed as an AI-assisted stroke risk assessment and
+        clinical decision-support prototype.
+
+        The application uses a trained **Random Forest machine-learning
+        model** to estimate stroke risk from demographic and clinical
+        information entered by the user.
+
+        ### 🔬 Machine Learning
+
+        - Model: Random Forest
+        - Model file: `model.pkl`
+        - Feature configuration: `features.pkl`
+        - Prediction type: Stroke-risk classification
+        - Risk score: Model probability when available
+
+        ### ⚠️ Important
+
+        This application is an educational prototype. It is not a
+        diagnostic system and should not be used as a substitute for
+        professional medical assessment or treatment.
+
+        </div>
+        """,
+        unsafe_allow_html=True
     )
-      st.progress(risk / 100)
 
 
-      st.info(
-        "The patient appears to have a low risk of stroke based on the model."
-    )
-      fig = go.Figure(go.Indicator(
-    mode="gauge+number",
-    value=risk,
-    title={'text': "Stroke Risk (%)"},
-    gauge={
-        'axis': {'range': [0, 100]},
-        'bar': {'color': "red"},
-        'steps': [
-            {'range': [0, 30], 'color': "lightgreen"},
-            {'range': [30, 70], 'color': "yellow"},
-            {'range': [70, 100], 'color': "tomato"}
-        ]
-    }
-))
+# ==========================================================
+# FOOTER
+# ==========================================================
 
-    st.plotly_chart(fig, use_container_width=True)
-    st.markdown("## 💡 Health Recommendations")
-    if prediction[0] == 1:
+st.markdown(
+    """
+    <div class="footer">
 
-     st.write("• Maintain healthy blood pressure")
-     st.write("• Reduce sugar intake")
-     st.write("• Exercise at least 30 minutes daily")
-     st.write("• Avoid smoking and alcohol")
-     st.write("• Consult a neurologist")
+    🧠 <b>NeuroAssist AI</b><br>
 
-else:
+    AI-Assisted Stroke Risk Assessment & Clinical Decision Support<br>
 
-    st.write("• Continue healthy lifestyle")
-    st.write("• Exercise regularly")
-    st.write("• Eat fruits and vegetables")
-    st.write("• Get annual health checkups")
+    M.Sc. Health Informatics Project
 
-if age > 50:
-      st.write("• Maintain regular health check-ups.")
-
-if glucose > 140:
-      st.write("• Monitor blood glucose regularly.")
-
-if bmi > 30:
-      st.write("• Maintain a healthy weight through diet and exercise.")
-
-if hypertension == 1:
-      st.write("• Keep your blood pressure under control.")
-
-if smoking == "smokes":
-      st.write("• Consider quitting smoking to reduce stroke risk.")
-
-      st.write("• Follow your physician's advice and maintain a healthy lifestyle.")
-
-      st.caption(
-    "⚠️ This application is for educational purposes only and should not replace professional medical advice."
+    </div>
+    """,
+    unsafe_allow_html=True
 )
-      st.markdown("## 📋 Risk Factors")
-      if age > 60:
-        st.warning("Age above 60")
-
-if bmi > 30:
-    st.warning("High BMI")
-
-if glucose > 180:
-    st.warning("High Blood Glucose")
-
-if hypertension == 1:
-    st.warning("Hypertension")
-
-if heart_disease == 1:
-    st.warning("Heart Disease")
-    
-    styles = getSampleStyleSheet()
-    doc = SimpleDocTemplate("Stroke_Report.pdf")
-
-    story = []
-
-    story.append(Paragraph("<b>NeuroAssist AI</b>", styles["Title"]))
-    story.append(Paragraph(f"Gender: {gender}", styles["Normal"]))
-    story.append(Paragraph(f"Age: {age}", styles["Normal"]))
-    story.append(Paragraph(f"BMI: {bmi}", styles["Normal"]))
-    story.append(Paragraph(f"Glucose: {glucose}", styles["Normal"]))
-    story.append(Paragraph(f"Prediction: {'High Risk' if prediction[0]==1 else 'Low Risk'}", styles["Normal"]))
-    story.append(Paragraph(f"Confidence: {risk:.2f}%", styles["Normal"]))
-
-    st.success("PDF created successfully")
-    doc.build(story)
-    with open("Stroke_Report.pdf", "rb") as pdf_file:
-       st.download_button(
-           label="📄 Download PDF Report",
-           data=pdf_file,
-           file_name="Stroke_Report.pdf",
-           mime="application/pdf"
-    )
-       st.markdown("---")
-st.caption(
-    "⚠️ This application is developed for educational purposes only. "
-    "It should not be used as a substitute for professional medical advice."
-)
-
-st.markdown("---")
-st.caption("© 2026 NeuroAssist AI | Developed using Python, Streamlit & Scikit-learn")
